@@ -25,7 +25,8 @@ rapidjson::Document parse(const std::string& json) {
 /// Tag name to ID, from a schema's {"tags": {ID: name}}.
 std::map<std::string, std::string> tag_ids(const std::string& schema) {
   std::map<std::string, std::string> ids;
-  for (const auto& entry : parse(schema)["tags"].GetObject()) {
+  auto doc = parse(schema);
+  for (const auto& entry : doc["tags"].GetObject()) {
     ids[entry.value.GetString()] = entry.name.GetString();
   }
   return ids;

@@ -35,7 +35,7 @@ jobs:
 
       - name: Build
         run: |
-          xmake preset dev --toolchain=clang
+          xmake preset --toolchain=clang dev
           xmake build -y -a
 
       # Unit and integration tests, the report covers preproc and postproc too.
