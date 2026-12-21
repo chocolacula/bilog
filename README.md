@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="readme/logo.jpg" alt="logo" />
+  <img src="readme/logo.jpg" alt="logo" width=600 />
 </p>
 <p align="center">
   <a href="<https://github.com/chocolacula/bilog/actions/workflows/test.yml"><img src="https://github.com/chocolacula/bilog/actions/workflows/test.yml/badge.svg" alt="Test"/></a>
