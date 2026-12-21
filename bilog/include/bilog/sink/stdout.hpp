@@ -48,19 +48,19 @@ class StdoutSink {
   StdoutSink(const StdoutSink&) = delete;
   StdoutSink& operator=(const StdoutSink&) = delete;
 
-  void write(Buffer<StdoutSink>* lb, const std::byte* data, std::size_t size) {
-    lb->append(data, size);
+  void write(Buffer<StdoutSink>& lb, const std::byte* data, std::size_t size) {
+    lb.append(data, size);
   }
 
-  void write_byte(Buffer<StdoutSink>* lb, std::byte b) {
-    lb->append(b);
+  void write_byte(Buffer<StdoutSink>& lb, std::byte b) {
+    lb.append(b);
   }
 
-  void commit(Buffer<StdoutSink>* lb) {
+  void commit(Buffer<StdoutSink>& lb) {
     flush(lb);
   }
 
-  void flush(Buffer<StdoutSink>* lb);
+  void flush(Buffer<StdoutSink>& lb);
 };
 
 }  // namespace bilog

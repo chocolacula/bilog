@@ -1,0 +1,11 @@
+target("stdout")
+  set_kind("binary")
+  set_group("examples")
+  add_files("stdout.cpp")
+  add_deps("bilog")
+
+target("binary_file")
+  set_kind("binary")
+  set_group("examples")
+  add_files("binary_file.cpp")
+  add_deps("bilog")

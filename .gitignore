@@ -1,11 +1,9 @@
 .cache
 .vscode
 
+/docs/plans
+
 /build
-CMakeUserPresets.json
-
-__pycache__
-.mypy_cache
-
+.xmake
 
 .DS_Store

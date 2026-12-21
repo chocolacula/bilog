@@ -1,12 +1,10 @@
----
 BasedOnStyle: Google
 TabWidth: 2
 ColumnLimit: 100
-PenaltyBreakComment: 200
 InsertNewlineAtEOF: true
+BreakConstructorInitializers: AfterColon
 BinPackArguments: false
 BinPackParameters: false
-# BreakConstructorInitializers: AfterColon
-AllowShortFunctionsOnASingleLine: Empty
+AllowShortFunctionsOnASingleLine: None
 AllowShortIfStatementsOnASingleLine: Never
 KeepEmptyLinesAtTheStartOfBlocks: true

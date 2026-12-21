@@ -42,27 +42,27 @@ class FileSink {
   FileSink(const FileSink&) = delete;
   FileSink& operator=(const FileSink&) = delete;
 
-  void write(Buffer<FileSink>* lb, const std::byte* data, std::size_t size) {
-    if (lb->size() + size <= kBuffCap) [[likely]] {
-      lb->append_unsafe(data, size);
+  void write(Buffer<FileSink>& lb, const std::byte* data, std::size_t size) {
+    if (lb.size() + size <= kBuffCap) [[likely]] {
+      lb.append_unsafe(data, size);
       return;
     }
     write_file(lb, data, size);
   }
 
-  void write_byte(Buffer<FileSink>* lb, std::byte b) {
-    if (lb->size() < kBuffCap) [[likely]] {
-      lb->append_unsafe(b);
+  void write_byte(Buffer<FileSink>& lb, std::byte b) {
+    if (lb.size() < kBuffCap) [[likely]] {
+      lb.append_unsafe(b);
       return;
     }
     write_file(lb, &b, 1);
   }
 
-  void flush(Buffer<FileSink>* lb);
+  void flush(Buffer<FileSink>& lb);
 
-  void commit(Buffer<FileSink>* /*lb*/) {}
+  void commit(Buffer<FileSink>& /*lb*/) {}
 
  private:
-  void write_file(Buffer<FileSink>* lb, const std::byte* data, std::size_t size);
+  void write_file(Buffer<FileSink>& lb, const std::byte* data, std::size_t size);
 };
 }  // namespace bilog

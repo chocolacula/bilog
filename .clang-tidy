@@ -1,29 +1,34 @@
 Checks: >
-  *,
-  -altera-struct-pack-align,
-  -altera-unroll-loops,
-  -cert-dcl21-cpp,
+  -*,
+  bugprone-*,
+  clang-analyzer-*,
+  concurrency-*,
+  cppcoreguidelines-*,
+  google-*,
+  misc-*,
+  modernize-*,
+  performance-*,
+  portability-*,
+  readability-*,
+
+  -bugprone-easily-swappable-parameters,
   -cppcoreguidelines-avoid-c-arrays,
   -cppcoreguidelines-avoid-magic-numbers,
-  -cppcoreguidelines-pro-type-union-access,
-  -cppcoreguidelines-pro-type-reinterpret-cast,
+  -cppcoreguidelines-pro-bounds-array-to-pointer-decay,
   -cppcoreguidelines-pro-bounds-pointer-arithmetic,
-  -fuchsia-overloaded-operator,
-  -fuchsia-default-arguments-calls,
+  -cppcoreguidelines-pro-bounds-constant-array-index,
+  -cppcoreguidelines-pro-type-reinterpret-cast,
+  -cppcoreguidelines-pro-type-union-access,
+  -cppcoreguidelines-pro-type-vararg,
   -google-readability-todo,
-  -hicpp-avoid-c-arrays,
-  -llvmlibc-*,
-  -llvm-namespace-comment,
-  -modernize-use-trailing-return-type,
+  -misc-non-private-member-variables-in-classes,
   -modernize-avoid-c-arrays,
+  -modernize-use-trailing-return-type,
   -modernize-use-nodiscard,
-  -hicpp-explicit-conversions,
   -readability-identifier-length,
   -readability-magic-numbers,
-  google-explicit-constructor,
+  -readability-uppercase-literal-suffix,
 
 CheckOptions:
-  - key: readability-identifier-naming.NamespaceCase
-    value: lower_case
-  - key: readability-identifier-naming.FunctionCase
-    value: lower_case
+  - { key: readability-identifier-naming.NamespaceCase, value: lower_case }
+  - { key: readability-identifier-naming.FunctionCase, value: lower_case }

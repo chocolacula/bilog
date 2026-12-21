@@ -24,8 +24,8 @@ preproc::FileAnalysis analyze(std::string_view content) {
 
 }  // namespace
 
-TEST(PreprocParser, EmptyBraces) {
-  auto a = analyze("bilog::log({}).info(\"hi\").write();");
+TEST(PreprocParser, EmptyIds) {
+  auto a = analyze("bilog::log<>().info(\"hi\").write();");
 
   ASSERT_EQ(a.calls.size(), 1U);
   EXPECT_TRUE(a.calls[0].has_write);
@@ -38,8 +38,8 @@ TEST(PreprocParser, EmptyBraces) {
 TEST(PreprocParser, MultipleCalls) {
   auto a = analyze(
       "void f() {\n"
-      "  bilog::log({}).info(\"a\").write();\n"
-      "  bilog::log({}).warn(\"b\").f(\"p:\", 1.0F).write();\n"
+      "  bilog::log<>().info(\"a\").write();\n"
+      "  bilog::log<>().warn(\"b\").f(\"p:\", 1.0F).write();\n"
       "}\n");
   ASSERT_EQ(a.calls.size(), 2U);
   EXPECT_EQ(a.calls[0].chain[0].method, "info");
@@ -49,7 +49,7 @@ TEST(PreprocParser, MultipleCalls) {
 
 TEST(PreprocParser, ExistingIds) {
   // Exercises parse_id_list's loop, comma handling, and uint literal parsing.
-  auto a = analyze("bilog::log({0, 8, 9, 10}).info(\"x\").i(\"n:\", 1U).write();");
+  auto a = analyze(R"(bilog::log<0, 8, 9, 10>().info("x").i("n:", 1U).write();)");
   ASSERT_EQ(a.calls.size(), 1U);
 
   const auto& ids = a.calls[0].existing_ids;
@@ -62,7 +62,7 @@ TEST(PreprocParser, ExistingIds) {
 
 TEST(PreprocParser, ConstString) {
   // produces two chain calls
-  auto a = analyze("bilog::log({}).cs(\"node:\", \"stage1\").write();");
+  auto a = analyze(R"(bilog::log<>().cs("node:", "stage1").write();)");
   ASSERT_EQ(a.calls.size(), 1U);
 
   const auto& chain = a.calls[0].chain;
@@ -75,7 +75,7 @@ TEST(PreprocParser, ConstString) {
 
 TEST(PreprocParser, SkipsComments) {
   auto a = analyze(
-      "bilog::log({})\n"
+      "bilog::log<>()\n"
       "    // leading comment\n"
       "    .info(\"hi\")\n"
       "    // trailing comment\n"
@@ -87,7 +87,7 @@ TEST(PreprocParser, SkipsComments) {
 }
 
 TEST(PreprocParser, MissingWrite) {
-  auto a = analyze(R"(bilog::log({}).info("oops").i("n:", 1U);)");
+  auto a = analyze(R"(bilog::log<>().info("oops").i("n:", 1U);)");
   ASSERT_EQ(a.calls.size(), 1U);
   EXPECT_FALSE(a.calls[0].has_write);
   ASSERT_EQ(a.errors.size(), 1U);
@@ -100,19 +100,18 @@ TEST(PreprocParser, RejectsMalformed) {
     auto a = analyze(src);
     EXPECT_TRUE(a.calls.empty());
   };
-  check("no paren", "bilog::log");
-  check("ident after, no paren", "bilog::log foo");
-  check("unmatched open paren", "bilog::log(");
-  check("no brace inside parens", "bilog::log(foo)");
-  check("unmatched open brace at end", "bilog::log({");
-  check("unmatched open brace mid-parens", "bilog::log({)");
-  check("empty chain (only .write())", "bilog::log({}).write()");
+  check("end of input", "bilog::log");
+  check("no template arguments", "bilog::log().info(\"x\").write()");
+  check("unmatched open angle", "bilog::log<");
+  check("no call", "bilog::log<>.info(\"x\").write()");
+  check("call arguments", "bilog::log<>(x).info(\"x\").write()");
+  check("empty chain (only .write())", "bilog::log<>().write()");
 }
 
 TEST(PreprocParser, UnderscoreMethod) {
   // Method-name scanner accepts isalnum() || '_'. Exercises the `_` branch in
   // both parse_chain_calls and parse_log_call's .write() lookahead scan.
-  auto a = analyze("bilog::log({}).my_method(\"tag:\").write();");
+  auto a = analyze("bilog::log<>().my_method(\"tag:\").write();");
   ASSERT_EQ(a.calls.size(), 1U);
   EXPECT_TRUE(a.calls[0].has_write);
   ASSERT_EQ(a.calls[0].chain.size(), 1U);

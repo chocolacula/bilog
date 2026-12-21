@@ -27,7 +27,7 @@ class TextEncoder {
 
   /// Pair 0: [event_id, level] — write "[LEVEL] "
   template <typename SinkT, std::integral A>
-  void encode_pair(Buffer<SinkT>* lb, SinkT* sink, const A& /*event_id*/, std::byte level) {
+  void encode_pair(Buffer<SinkT>& lb, SinkT& sink, const A& /*event_id*/, std::byte level) {
     write_level(lb, sink, level);
     ++pair_index_;
   }
@@ -35,7 +35,7 @@ class TextEncoder {
   /// All other fixed-size pairs (Tag+int, Tag+float, Tag+Tag, Tag+byte).
   template <typename SinkT, typename ValT>
     requires(!std::convertible_to<ValT, std::string_view>)
-  void encode_pair(Buffer<SinkT>* lb, SinkT* sink, const Tag& tag, const ValT& val) {
+  void encode_pair(Buffer<SinkT>& lb, SinkT& sink, const Tag& tag, const ValT& val) {
     if (pair_index_ == 1) {
       write_tag(lb, sink, tag);
     } else {
@@ -50,7 +50,7 @@ class TextEncoder {
   /// Pair where the second value is a string.
   template <typename SinkT, typename ValT>
     requires(std::convertible_to<ValT, std::string_view>)
-  void encode_pair(Buffer<SinkT>* lb, SinkT* sink, const Tag& tag, const ValT& val) {
+  void encode_pair(Buffer<SinkT>& lb, SinkT& sink, const Tag& tag, const ValT& val) {
     write_byte(lb, sink, ' ');
     write_tag(lb, sink, tag);
     write_byte(lb, sink, ' ');
@@ -59,15 +59,15 @@ class TextEncoder {
   }
 
   template <typename SinkT>
-  void commit(Buffer<SinkT>* lb, SinkT* sink) {
-    sink->write_byte(lb, static_cast<std::byte>('\n'));
-    sink->commit(lb);
+  void commit(Buffer<SinkT>& lb, SinkT& sink) {
+    sink.write_byte(lb, static_cast<std::byte>('\n'));
+    sink.commit(lb);
     pair_index_ = 0;
   }
 
  private:
   template <typename SinkT>
-  void write_level(Buffer<SinkT>* lb, SinkT* sink, std::byte lvl_byte) {
+  void write_level(Buffer<SinkT>& lb, SinkT& sink, std::byte lvl_byte) {
     auto lvl = Level::from_byte(lvl_byte);
     write_byte(lb, sink, '[');
     if (lvl) {
@@ -78,47 +78,47 @@ class TextEncoder {
   }
 
   template <typename SinkT>
-  static void write_tag(Buffer<SinkT>* lb, SinkT* sink, const Tag& tag) {
+  static void write_tag(Buffer<SinkT>& lb, SinkT& sink, const Tag& tag) {
     write_str(lb, sink, tag.str());
   }
 
   template <typename SinkT>
-  static void write_value(Buffer<SinkT>* lb, SinkT* sink, bool val) {
+  static void write_value(Buffer<SinkT>& lb, SinkT& sink, bool val) {
     write_str(lb, sink, val ? std::string_view("true") : std::string_view("false"));
   }
 
   template <typename SinkT, std::integral T>
-  static void write_value(Buffer<SinkT>* lb, SinkT* sink, const T& val) {
+  static void write_value(Buffer<SinkT>& lb, SinkT& sink, const T& val) {
     char buf[20];
     auto result = std::to_chars(std::begin(buf), std::end(buf), val);
     write_str(lb, sink, std::string_view(buf, static_cast<std::size_t>(result.ptr - buf)));
   }
 
   template <typename SinkT, std::floating_point T>
-  static void write_value(Buffer<SinkT>* lb, SinkT* sink, const T& val) {
+  static void write_value(Buffer<SinkT>& lb, SinkT& sink, const T& val) {
     char buf[32];
     auto result = std::to_chars(std::begin(buf), std::end(buf), val, std::chars_format::general);
     write_str(lb, sink, std::string_view(buf, static_cast<std::size_t>(result.ptr - buf)));
   }
 
   template <typename SinkT>
-  static void write_value(Buffer<SinkT>* lb, SinkT* sink, const Tag& tag) {
+  static void write_value(Buffer<SinkT>& lb, SinkT& sink, const Tag& tag) {
     write_str(lb, sink, tag.str());
   }
 
   template <typename SinkT>
-  static void write_value(Buffer<SinkT>* lb, SinkT* sink, std::byte val) {
+  static void write_value(Buffer<SinkT>& lb, SinkT& sink, std::byte val) {
     write_value(lb, sink, static_cast<std::uint8_t>(val));
   }
 
   template <typename SinkT>
-  static void write_str(Buffer<SinkT>* lb, SinkT* sink, std::string_view s) {
-    sink->write(lb, reinterpret_cast<const std::byte*>(s.data()), s.size());
+  static void write_str(Buffer<SinkT>& lb, SinkT& sink, std::string_view s) {
+    sink.write(lb, reinterpret_cast<const std::byte*>(s.data()), s.size());
   }
 
   template <typename SinkT>
-  static void write_byte(Buffer<SinkT>* lb, SinkT* sink, char c) {
-    sink->write_byte(lb, static_cast<std::byte>(c));
+  static void write_byte(Buffer<SinkT>& lb, SinkT& sink, char c) {
+    sink.write_byte(lb, static_cast<std::byte>(c));
   }
 };
 

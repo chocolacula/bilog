@@ -9,19 +9,19 @@
 int main() {
   bilog::init(bilog::Level::kTrace, bilog::TextEncoder(), bilog::StdoutSink());
 
-  bilog::log({})  //
+  bilog::log<>()  //
       .info("File download succeeded,")
       .cs("filename:", "some_image.jpg")
       .i("size:", 42U)
       .write();
 
-  bilog::log({})  //
+  bilog::log<>()  //
       .error("Service shutdown,")
       .b("unexpected:", true)
       .i("uptime:", 7458596)
       .write();
 
-  bilog::log({})  //
+  bilog::log<>()  //
       .warn("Temperature changed,")
       .f("celsius:", 43.5F)
       .write();

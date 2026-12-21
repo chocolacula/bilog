@@ -6,6 +6,7 @@
 
 #include "bilog/codec/binary.hpp"
 #include "bilog/sink/file.hpp"
+#include "bilog/sink/stdout.hpp"
 #include "schema.hpp"
 
 namespace fs = std::filesystem;
@@ -35,27 +36,26 @@ int main(int argc, char** argv) {
       throw std::runtime_error("Failed to open " + input_path.string());
     }
 
-    bilog::BinaryFormatter formatter(&input);
-    bilog::Buffer<bilog::FileSink> buf(bilog::FileSink::kBuffCap);
+    bilog::BinaryFormatter formatter(input);
 
     if (output_arg.getValue().empty()) {
-      std::ofstream stdout_stream;
-      stdout_stream.basic_ios<char>::rdbuf(std::cout.rdbuf());
-      bilog::FileSink stdout_sink(std::move(stdout_stream));
+      bilog::Buffer<bilog::StdoutSink> buf(bilog::StdoutSink::kBuffCap);
+      bilog::StdoutSink stdout_sink;
       std::size_t count = 0;
-      while (formatter.format(&buf, &stdout_sink, schema.tag_names, schema.event_fields)) {
+      while (formatter.format(buf, stdout_sink, schema.tag_names, schema.event_fields)) {
         ++count;
       }
-      stdout_sink.flush(&buf);
+      stdout_sink.flush(buf);
       std::cerr << "Formatted " << count << " log entries to stdout.\n";
     } else {
+      bilog::Buffer<bilog::FileSink> buf(bilog::FileSink::kBuffCap);
       const fs::path output_path = fs::absolute(output_arg.getValue());
       bilog::FileSink file_sink(output_path);
       std::size_t count = 0;
-      while (formatter.format(&buf, &file_sink, schema.tag_names, schema.event_fields)) {
+      while (formatter.format(buf, file_sink, schema.tag_names, schema.event_fields)) {
         ++count;
       }
-      file_sink.flush(&buf);
+      file_sink.flush(buf);
 
       std::cout << "Formatted " << count << " log entries.\n";
       std::cout << "Output: " << output_path << '\n';

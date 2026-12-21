@@ -86,10 +86,10 @@ Define before including `bilog.hpp`:
 #include "bilog/bilog.hpp"
 ```
 
-Or via CMake:
+Or via xmake:
 
-```cmake
-target_compile_definitions(my_app PRIVATE BILOG_ENCODER=TextEncoder BILOG_SINK=StdoutSink)
+```lua
+add_defines("BILOG_ENCODER=TextEncoder", "BILOG_SINK=StdoutSink")
 ```
 
 Defaults: `BinaryEncoder` + `FileSink`.

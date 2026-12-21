@@ -101,33 +101,32 @@ std::optional<LogCall> parse_log_call(std::string_view content, std::size_t call
   }
 
   skip_ws(content, cur);
-  if (cur >= content.size() || content[cur] != '(') {
+  if (cur >= content.size() || content[cur] != '<') {
     return std::nullopt;
   }
 
-  auto paren_close = find_matching(content, cur, '(', ')');
-  if (!paren_close) {
-    return std::nullopt;
-  }
-
-  std::size_t inner = cur + 1;
-  skip_ws(content, inner);
-  if (inner >= content.size() || content[inner] != '{') {
-    return std::nullopt;
-  }
-
-  auto brace_close = find_matching(content, inner, '{', '}');
-  if (!brace_close) {
+  auto angle_close = find_matching(content, cur, '<', '>');
+  if (!angle_close) {
     return std::nullopt;
   }
 
   LogCall call;
-  call.brace_open = inner;
-  call.brace_close = *brace_close;
+  call.ids_open = cur;
+  call.ids_close = *angle_close;
   call.line = line_number_at(content, call_start);
-  call.existing_ids = parse_id_list(content, inner + 1, *brace_close);
+  call.existing_ids = parse_id_list(content, cur + 1, *angle_close);
 
-  cur = *paren_close + 1;
+  cur = *angle_close + 1;
+  skip_ws(content, cur);
+  if (cur >= content.size() || content[cur] != '(') {
+    return std::nullopt;
+  }
+  ++cur;
+  skip_ws(content, cur);
+  if (cur >= content.size() || content[cur] != ')') {
+    return std::nullopt;
+  }
+  ++cur;
   bool has_write = false;
   while (true) {
     // Peek ahead: is the next token .write()?

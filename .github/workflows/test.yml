@@ -2,9 +2,9 @@ name: Test
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch: {}
 
 jobs:
@@ -15,46 +15,34 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Install Conan
-        uses: conan-io/setup-conan@v1
+      - name: Install xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
 
-      - name: Cache Conan packages
+      # Coverage reads clang's profile counters, and the image ships
+      # llvm-profdata and llvm-cov only under versioned names outside this directory.
+      - name: Use LLVM 18
+        run: echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
+
+      - name: Cache xmake packages
         uses: actions/cache@v4
         with:
-          path: ~/.conan2
-          key: conan-${{ runner.os }}-${{ hashFiles('conanfile.txt') }}
+          path: ~/.xmake/packages
+          key: xmake-${{ runner.os }}-${{ hashFiles('**/xmake.lua', 'xmake/*.lua') }}
           restore-keys: |
-            conan-${{ runner.os }}-
+            xmake-${{ runner.os }}-
 
       - name: Build
         run: |
-          conan install . -s build_type=Debug --build=missing
-          cmake --preset Debug -DCMAKE_CXX_FLAGS="--coverage"
-          cmake --build --preset Debug
+          xmake preset dev --toolchain=clang
+          xmake build -y -a
 
-      - name: Unit tests
-        run: ctest --preset Debug --output-on-failure
-
-      - name: Integration tests
-        run: python3 -m unittest discover -s tests/integration -t . -p '*_test.py' -v
-
-      - name: Generate coverage
-        run: |
-          pip install gcovr
-          gcovr --root . \
-            --filter 'bilog/include/' \
-            --filter 'bilog/src/' \
-            --filter 'preproc/' \
-            --filter 'postproc/' \
-            --exclude '_test\.cpp$' \
-            --exclude '^tests/' \
-            --exclude '^benches/' \
-            --exclude '^examples/' \
-            --gcov-ignore-parse-errors=negative_hits.warn_once_per_file \
-            --xml-pretty --print-summary \
-            -o coverage.xml
+      # Unit and integration tests, the report covers preproc and postproc too.
+      - name: Tests
+        run: xmake coverage
 
       - name: Upload to Codecov
         uses: codecov/codecov-action@v4
         with:
-          files: coverage.xml
+          files: build/coverage/lcov.info

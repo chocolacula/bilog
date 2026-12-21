@@ -3,7 +3,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
-#include <initializer_list>
+#include <span>
 #include <string>
 
 #include "bilog/level.hpp"
@@ -27,16 +27,16 @@ class Event {
 
  public:
   Event(Level min_level,
-        EncoderT* encoder,
-        Buffer<SinkT>* buff,
-        SinkT* sink,
-        std::initializer_list<std::uint64_t> ids)
+        EncoderT& encoder,
+        Buffer<SinkT>& buff,
+        SinkT& sink,
+        std::span<const std::uint64_t> ids)
       : min_level_(min_level),
-        encoder_(encoder),
-        buff_(buff),
-        sink_(sink),
-        id_(ids.begin()),
-        id_end_(ids.end()) {}
+        encoder_(&encoder),
+        buff_(&buff),
+        sink_(&sink),
+        id_(ids.data()),
+        id_end_(ids.data() + ids.size()) {}
 
   EventWriter<EncoderT, SinkT> trace(const char* str) {
     if (min_level_ > Level::kTrace) {
@@ -78,9 +78,9 @@ class Event {
  private:
   EventWriter<EncoderT, SinkT> begin(Level lvl, const char* str) {
     // pair 1: [event_id, level]
-    encoder_->encode_pair(buff_, sink_, next_id(), lvl.to_byte());
+    encoder_->encode_pair(*buff_, *sink_, next_id(), lvl.to_byte());
     // pair 2: [message_tag, 0_placeholder]
-    encoder_->encode_pair(buff_, sink_, Tag(next_id(), str), 0);
+    encoder_->encode_pair(*buff_, *sink_, Tag(next_id(), str), 0);
     return EventWriter<EncoderT, SinkT>(this);
   }
 
@@ -101,6 +101,8 @@ class EventWriter {
   Event<EncoderT, SinkT>* event_;
 
  public:
+  /// @arg event The event to write into. nullptr means its level is filtered
+  /// out, and every method does nothing.
   explicit EventWriter(Event<EncoderT, SinkT>* event) : event_(event) {}
 
   template <std::integral T>
@@ -108,8 +110,8 @@ class EventWriter {
     if (event_ == nullptr) [[unlikely]] {
       return *this;
     }
-    event_->encoder_->encode_pair(event_->buff_,  //
-                                  event_->sink_,
+    event_->encoder_->encode_pair(*event_->buff_,  //
+                                  *event_->sink_,
                                   Tag(event_->next_id(), str),
                                   val);
     return *this;
@@ -120,8 +122,8 @@ class EventWriter {
     if (event_ == nullptr) [[unlikely]] {
       return *this;
     }
-    event_->encoder_->encode_pair(event_->buff_,  //
-                                  event_->sink_,
+    event_->encoder_->encode_pair(*event_->buff_,  //
+                                  *event_->sink_,
                                   Tag(event_->next_id(), str),
                                   val);
     return *this;
@@ -131,8 +133,8 @@ class EventWriter {
     if (event_ == nullptr) [[unlikely]] {
       return *this;
     }
-    event_->encoder_->encode_pair(event_->buff_,  //
-                                  event_->sink_,
+    event_->encoder_->encode_pair(*event_->buff_,  //
+                                  *event_->sink_,
                                   Tag(event_->next_id(), str),
                                   val);
     return *this;
@@ -142,8 +144,8 @@ class EventWriter {
     if (event_ == nullptr) [[unlikely]] {
       return *this;
     }
-    event_->encoder_->encode_pair(event_->buff_,  //
-                                  event_->sink_,
+    event_->encoder_->encode_pair(*event_->buff_,  //
+                                  *event_->sink_,
                                   Tag(event_->next_id(), str),
                                   val);
     return *this;
@@ -156,7 +158,7 @@ class EventWriter {
     // sequence these two calls explicitly
     Tag str_tag(event_->next_id(), str);
     Tag val_tag(event_->next_id(), val);
-    event_->encoder_->encode_pair(event_->buff_, event_->sink_, str_tag, val_tag);
+    event_->encoder_->encode_pair(*event_->buff_, *event_->sink_, str_tag, val_tag);
     return *this;
   }
 
@@ -164,7 +166,7 @@ class EventWriter {
     if (event_ == nullptr) [[unlikely]] {
       return;
     }
-    event_->encoder_->commit(event_->buff_, event_->sink_);
+    event_->encoder_->commit(*event_->buff_, *event_->sink_);
   }
 };
 

@@ -13,17 +13,24 @@ class Buffer {
   size_t cap_{};
   SinkT* sink_ = nullptr;
 
+  static constexpr std::align_val_t kAlign{64};
+
  public:
-  explicit Buffer(std::size_t size)
-      : data_(new (std::align_val_t(64)) std::byte[size]), cap_(size) {}
-  Buffer(Buffer&& other) = default;
-  Buffer& operator=(Buffer&& other) = default;
+  explicit Buffer(std::size_t size) : data_(new (kAlign) std::byte[size]), cap_(size) {
+  }
+
+  // Events keep a pointer to their buffer, so it stays where it was created.
+
+  Buffer(const Buffer&) = delete;
+  Buffer& operator=(const Buffer&) = delete;
+  Buffer(Buffer&&) = delete;
+  Buffer& operator=(Buffer&&) = delete;
 
   ~Buffer() {
     if (sink_ != nullptr) {
-      sink_->flush(this);
+      sink_->flush(*this);
     }
-    delete[] data_;
+    ::operator delete[](data_, kAlign);
   }
 
   void set_sink(SinkT* sink) {

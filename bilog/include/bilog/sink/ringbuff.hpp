@@ -45,37 +45,37 @@ class RingBuffSink {
 
   ~RingBuffSink() = default;
 
-  void write(Buffer<RingBuffSink>* lb, const std::byte* data, std::size_t size) {
-    lb->append(data, size);
+  void write(Buffer<RingBuffSink>& lb, const std::byte* data, std::size_t size) {
+    lb.append(data, size);
   }
 
-  void write_byte(Buffer<RingBuffSink>* lb, std::byte b) {
-    lb->append(b);
+  void write_byte(Buffer<RingBuffSink>& lb, std::byte b) {
+    lb.append(b);
   }
 
-  void commit(Buffer<RingBuffSink>* lb) {
+  void commit(Buffer<RingBuffSink>& lb) {
     flush(lb);
   }
 
-  void flush(Buffer<RingBuffSink>* lb) {
-    if (lb->size() == 0 || ring_.empty()) {
+  void flush(Buffer<RingBuffSink>& lb) {
+    if (lb.size() == 0 || ring_.empty()) {
       return;
     }
-    auto len = lb->size();
+    auto len = lb.size();
     auto start = head_.fetch_add(len, std::memory_order_relaxed);
 
     auto offset = start % ring_.size();
     auto first = std::min(len, ring_.size() - offset);
-    std::memcpy(&ring_[offset], lb->data(), first);
+    std::memcpy(&ring_[offset], lb.data(), first);
     if (first < len) {
-      std::memcpy(ring_.data(), lb->data() + first, len - first);
+      std::memcpy(ring_.data(), lb.data() + first, len - first);
     }
 
     auto tail = tail_.load(std::memory_order_relaxed);
     if (start + len - tail > ring_.size()) {
       tail_.store(start + len - ring_.size(), std::memory_order_release);
     }
-    lb->clear();
+    lb.clear();
   }
 
   [[nodiscard]] std::size_t available() const {

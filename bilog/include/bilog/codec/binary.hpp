@@ -9,10 +9,12 @@
 #include <cstring>
 #include <istream>
 #include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "bilog/level.hpp"
@@ -42,24 +44,24 @@ class BinaryEncoder {
   /// Encode a pair of fixed-size values.
   template <typename SinkT, typename ValT>
     requires(!std::convertible_to<ValT, std::string_view>)
-  void encode_pair(Buffer<SinkT>* lb, SinkT* sink, const Tag& tag, const ValT& val) {
+  void encode_pair(Buffer<SinkT>& lb, SinkT& sink, const Tag& tag, const ValT& val) {
     encode_pair(lb, sink, tag.id(), val);
   }
 
   template <typename SinkT, typename A, typename B>
-  void encode_pair(Buffer<SinkT>* lb, SinkT* sink, const A& a, const B& b) {
+  void encode_pair(Buffer<SinkT>& lb, SinkT& sink, const A& a, const B& b) {
     auto [ua, width_a, neg_a] = prepare(a);
     auto [ub, width_b, neg_b] = prepare(b);
 
-    sink->write_byte(lb, make_header(neg_a, width_a, neg_b, width_b));
-    sink->write(lb, reinterpret_cast<const std::byte*>(&ua), width_a);
-    sink->write(lb, reinterpret_cast<const std::byte*>(&ub), width_b);
+    sink.write_byte(lb, make_header(neg_a, width_a, neg_b, width_b));
+    sink.write(lb, reinterpret_cast<const std::byte*>(&ua), width_a);
+    sink.write(lb, reinterpret_cast<const std::byte*>(&ub), width_b);
   }
 
   /// Encode a dynamic string, if it's to long and length > uint16_t::max it will be truncated.
   template <typename SinkT, typename ValT>
     requires(std::convertible_to<ValT, std::string_view>)
-  void encode_pair(Buffer<SinkT>* lb, SinkT* sink, const Tag& tag, const ValT& val) {
+  void encode_pair(Buffer<SinkT>& lb, SinkT& sink, const Tag& tag, const ValT& val) {
     auto sv = std::string_view(val);
     auto len = std::min(sv.size(), static_cast<std::size_t>(0xFFFF));
 
@@ -68,17 +70,17 @@ class BinaryEncoder {
     // String width = 1 if len fits in 1 byte, else 2.
     std::uint8_t wb = (len <= 0xFF) ? 1 : 2;
 
-    sink->write_byte(lb, make_header(na, wa, 0, wb));
-    sink->write(lb, reinterpret_cast<const std::byte*>(&ua), wa);
+    sink.write_byte(lb, make_header(na, wa, 0, wb));
+    sink.write(lb, reinterpret_cast<const std::byte*>(&ua), wa);
 
     auto len16 = static_cast<std::uint16_t>(len);
-    sink->write(lb, reinterpret_cast<const std::byte*>(&len16), wb);
-    sink->write(lb, reinterpret_cast<const std::byte*>(sv.data()), len);
+    sink.write(lb, reinterpret_cast<const std::byte*>(&len16), wb);
+    sink.write(lb, reinterpret_cast<const std::byte*>(sv.data()), len);
   }
 
   template <typename SinkT>
-  void commit(Buffer<SinkT>* lb, SinkT* sink) {
-    sink->commit(lb);
+  void commit(Buffer<SinkT>& lb, SinkT& sink) {
+    sink.commit(lb);
   }
 
  private:
@@ -168,15 +170,16 @@ class BinaryFormatter {
   std::istream* in_;
 
  public:
-  explicit BinaryFormatter(std::istream* in) : in_(in) {}
+  explicit BinaryFormatter(std::istream& in) : in_(&in) {
+  }
 
   /// Format one record. Returns true if a record was written, false at clean
   /// EOF or on a mid-record read error.
   /// tag_names: tag_id -> string (e.g. 101 -> "startup")
   /// event_fields: event_id -> list of FieldType for the dynamic fields
   template <typename SinkT>
-  bool format(Buffer<SinkT>* lb,
-              SinkT* sink,
+  bool format(Buffer<SinkT>& lb,
+              SinkT& sink,
               const std::unordered_map<std::uint64_t, std::string>& tag_names,
               const std::unordered_map<std::uint64_t, std::vector<FieldType>>& event_fields) {
     // peek() sets eofbit if the stream is at EOF; use it to distinguish clean
@@ -186,31 +189,28 @@ class BinaryFormatter {
     }
 
     // Pair 0: event_id (unsigned) + level (1 byte)
-    DecodedValue ev;
-    DecodedValue lv;
-    if (!read_pair(&ev, &lv)) {
+    auto head = read_pair();
+    if (!head) {
       return false;
     }
-    auto event_id = ev.u64;
-    auto level_byte = static_cast<std::byte>(lv.u64);
+    auto event_id = head->first.u64;
+    auto level_byte = static_cast<std::byte>(head->second.u64);
 
     // Pair 1: msg_tag (unsigned) + placeholder (1 byte)
-    DecodedValue mt;
-    DecodedValue ph;
-    (void)ph;
-    if (!read_pair(&mt, &ph)) {
+    auto msg = read_pair();
+    if (!msg) {
       return false;
     }
-    auto msg_tag_id = mt.u64;
+    auto msg_tag_id = msg->first.u64;
 
     // Write: [LEVEL]
-    sink->write_byte(lb, static_cast<std::byte>('['));
+    sink.write_byte(lb, static_cast<std::byte>('['));
     auto lvl = Level::from_byte(level_byte);
     if (lvl) {
       write_str(lb, sink, lvl->to_str());
     }
-    sink->write_byte(lb, static_cast<std::byte>(']'));
-    sink->write_byte(lb, static_cast<std::byte>(' '));
+    sink.write_byte(lb, static_cast<std::byte>(']'));
+    sink.write_byte(lb, static_cast<std::byte>(' '));
 
     // Message tag name
     write_tag(lb, sink, msg_tag_id, tag_names);
@@ -221,14 +221,14 @@ class BinaryFormatter {
     auto ev_it = event_fields.find(event_id);
     if (ev_it != event_fields.end()) {
       for (auto ft : ev_it->second) {
-        DecodedValue name_tag;
-        DecodedValue value;
-        if (!read_pair(&name_tag, &value)) {
+        auto field = read_pair();
+        if (!field) {
           return false;
         }
-        sink->write_byte(lb, static_cast<std::byte>(' '));
+        const auto& [name_tag, value] = *field;
+        sink.write_byte(lb, static_cast<std::byte>(' '));
         write_tag(lb, sink, name_tag.u64, tag_names);
-        sink->write_byte(lb, static_cast<std::byte>(' '));
+        sink.write_byte(lb, static_cast<std::byte>(' '));
 
         if (ft == FieldType::String) {
           // value.u64 holds the string length; stream that many bytes through
@@ -242,7 +242,7 @@ class BinaryFormatter {
       }
     }
 
-    sink->write_byte(lb, static_cast<std::byte>('\n'));
+    sink.write_byte(lb, static_cast<std::byte>('\n'));
     return true;
   }
 
@@ -254,26 +254,35 @@ class BinaryFormatter {
   };
 
   /// Read one pair (two fixed-width values sharing a header byte).
-  bool read_pair(DecodedValue* a, DecodedValue* b) {
+  std::optional<std::pair<DecodedValue, DecodedValue>> read_pair() {
     char hdr_ch = 0;
     if (!in_->read(&hdr_ch, 1)) {
-      return false;
+      return std::nullopt;
     }
     auto hdr = static_cast<std::uint8_t>(hdr_ch);
-    decode_nibble((hdr >> 4U) & 0xFU, &a->neg, &a->width);
-    decode_nibble(hdr & 0xFU, &b->neg, &b->width);
-    return read_fixed_payload(a) && read_fixed_payload(b);
+    auto a = read_fixed_payload(decode_nibble((hdr >> 4U) & 0xFU));
+    if (!a) {
+      return std::nullopt;
+    }
+    auto b = read_fixed_payload(decode_nibble(hdr & 0xFU));
+    if (!b) {
+      return std::nullopt;
+    }
+    return std::pair{*a, *b};
   }
 
-  bool read_fixed_payload(DecodedValue* out) {
-    out->u64 = 0;
-    return static_cast<bool>(in_->read(reinterpret_cast<char*>(&out->u64), out->width));
+  /// Read the payload of `v`, whose width is already decoded.
+  std::optional<DecodedValue> read_fixed_payload(DecodedValue v) {
+    if (!in_->read(reinterpret_cast<char*>(&v.u64), v.width)) {
+      return std::nullopt;
+    }
+    return v;
   }
 
   /// Stream `len` bytes from the input into the sink via a stack scratch
   /// buffer. Avoids allocating for arbitrarily large strings.
   template <typename SinkT>
-  bool write_string_from_stream(Buffer<SinkT>* lb, SinkT* sink, std::uint64_t len) {
+  bool write_string_from_stream(Buffer<SinkT>& lb, SinkT& sink, std::uint64_t len) {
     constexpr std::size_t kChunk = 256;
     char scratch[kChunk];
     while (len > 0) {
@@ -281,20 +290,21 @@ class BinaryFormatter {
       if (!in_->read(scratch, static_cast<std::streamsize>(n))) {
         return false;
       }
-      sink->write(lb, reinterpret_cast<const std::byte*>(scratch), n);
+      sink.write(lb, reinterpret_cast<const std::byte*>(scratch), n);
       len -= n;
     }
     return true;
   }
 
-  static void decode_nibble(std::uint8_t nib, std::uint8_t* neg, std::uint8_t* width) {
-    *neg = (nib >> 3U) & 0x1U;
-    *width = static_cast<std::uint8_t>((nib & 0x7U) + 1U);
+  /// Decode a 4-bit header into the sign flag and width of its value.
+  static DecodedValue decode_nibble(std::uint8_t nib) {
+    return {.neg = static_cast<std::uint8_t>((nib >> 3U) & 0x1U),
+            .width = static_cast<std::uint8_t>((nib & 0x7U) + 1U)};
   }
 
   template <typename SinkT>
-  static void format_scalar(Buffer<SinkT>* lb,
-                            SinkT* sink,
+  static void format_scalar(Buffer<SinkT>& lb,
+                            SinkT& sink,
                             FieldType ft,
                             const DecodedValue& v,
                             const std::unordered_map<std::uint64_t, std::string>& tag_names) {
@@ -332,8 +342,8 @@ class BinaryFormatter {
   }
 
   template <typename SinkT>
-  static void write_tag(Buffer<SinkT>* lb,
-                        SinkT* sink,
+  static void write_tag(Buffer<SinkT>& lb,
+                        SinkT& sink,
                         std::uint64_t id,
                         const std::unordered_map<std::uint64_t, std::string>& tags) {
     auto it = tags.find(id);
@@ -345,12 +355,12 @@ class BinaryFormatter {
   }
 
   template <typename SinkT>
-  static void write_str(Buffer<SinkT>* lb, SinkT* sink, std::string_view s) {
-    sink->write(lb, reinterpret_cast<const std::byte*>(s.data()), s.size());
+  static void write_str(Buffer<SinkT>& lb, SinkT& sink, std::string_view s) {
+    sink.write(lb, reinterpret_cast<const std::byte*>(s.data()), s.size());
   }
 
   template <typename SinkT>
-  static void write_uint(Buffer<SinkT>* lb, SinkT* sink, std::uint64_t val) {
+  static void write_uint(Buffer<SinkT>& lb, SinkT& sink, std::uint64_t val) {
     char buf[20];
     auto* end = buf + sizeof(buf);
     auto* p = end;
@@ -362,13 +372,13 @@ class BinaryFormatter {
         val /= 10;
       }
     }
-    sink->write(lb, reinterpret_cast<const std::byte*>(p), static_cast<std::size_t>(end - p));
+    sink.write(lb, reinterpret_cast<const std::byte*>(p), static_cast<std::size_t>(end - p));
   }
 
   template <typename SinkT>
-  static void write_int(Buffer<SinkT>* lb, SinkT* sink, std::int64_t val) {
+  static void write_int(Buffer<SinkT>& lb, SinkT& sink, std::int64_t val) {
     if (val < 0) {
-      sink->write_byte(lb, static_cast<std::byte>('-'));
+      sink.write_byte(lb, static_cast<std::byte>('-'));
       // Careful with INT64_MIN — negate via unsigned.
       auto abs_val = static_cast<std::uint64_t>(-(val + 1)) + 1U;
       write_uint(lb, sink, abs_val);
@@ -378,11 +388,11 @@ class BinaryFormatter {
   }
 
   template <typename SinkT>
-  static void write_float(Buffer<SinkT>* lb, SinkT* sink, double val) {
+  static void write_float(Buffer<SinkT>& lb, SinkT& sink, double val) {
     char buf[32];
     auto len = std::snprintf(buf, sizeof(buf), "%g", val);
     if (len > 0) {
-      sink->write(lb, reinterpret_cast<const std::byte*>(buf), static_cast<std::size_t>(len));
+      sink.write(lb, reinterpret_cast<const std::byte*>(buf), static_cast<std::size_t>(len));
     }
   }
 };

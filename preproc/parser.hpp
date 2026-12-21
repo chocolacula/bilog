@@ -14,8 +14,8 @@ struct ChainCall {
 };
 
 struct LogCall {
-  std::size_t brace_open = 0;
-  std::size_t brace_close = 0;
+  std::size_t ids_open = 0;
+  std::size_t ids_close = 0;
   std::vector<std::uint64_t> existing_ids;
   std::vector<ChainCall> chain;
   std::size_t line = 0;

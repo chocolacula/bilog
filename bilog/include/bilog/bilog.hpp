@@ -1,6 +1,9 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
+#include <span>
 
 #include "bilog/codec/binary.hpp"
 #include "bilog/event.hpp"
@@ -31,10 +34,11 @@ class Logger {
   Logger() = default;
   ~Logger() = default;
 
-  Logger(Level min_level, EncoderT&& encoder, SinkT&& sink)
-      : min_level_(min_level),  //
-        encoder_(std::move(encoder)),
-        sink_(std::move(sink)) {}
+  Logger(Level min_level, EncoderT&& encoder, SinkT&& sink) :
+      min_level_(min_level),  //
+      encoder_(std::move(encoder)),
+      sink_(std::move(sink)) {
+  }
 
   Logger& operator=(Logger&& other) noexcept = default;
 
@@ -44,14 +48,14 @@ class Logger {
     return logger;
   }
 
-  Event<EncoderT, SinkT> log(std::initializer_list<std::uint64_t> ids) {
-    auto* buff = &buff_;
-    buff->set_sink(&sink_);
-    return Event<EncoderT, SinkT>(min_level_, &encoder_, buff, &sink_, ids);
+  Event<EncoderT, SinkT> log(std::span<const std::uint64_t> ids) {
+    buff_.set_sink(&sink_);
+    return Event<EncoderT, SinkT>(min_level_, encoder_, buff_, sink_, ids);
   }
 
   friend void init(Level min_level, EncoderT&& encoder, SinkT&& sink);
-  friend Event<EncoderT, SinkT> log(std::initializer_list<std::uint64_t> dont_edit);
+  template <std::uint64_t... Ids>
+  friend Event<EncoderT, SinkT> log();
 };
 
 template <typename EncoderT, typename SinkT>
@@ -65,13 +69,17 @@ inline void init(Level min_level,
 
   auto& logger = CurrentLogger::instance();
   logger.min_level_ = min_level;
+
+  // NOLINTNEXTLINE(performance-move-const-arg): encoder_t may not be trivially copyable
   logger.encoder_ = std::move(encoder);
   logger.sink_ = std::move(sink);
 }
 
-inline Event<CurrentLogger::encoder_t, CurrentLogger::sink_t> log(
-    std::initializer_list<std::uint64_t> dont_edit) {
-  return CurrentLogger::instance().log(dont_edit);
+/// The IDs are written by preproc, leave them empty.
+template <std::uint64_t... Ids>
+Event<CurrentLogger::encoder_t, CurrentLogger::sink_t> log() {
+  static constexpr std::array<std::uint64_t, sizeof...(Ids)> kIds{Ids...};
+  return CurrentLogger::instance().log(kIds);
 }
 
 };  // namespace bilog

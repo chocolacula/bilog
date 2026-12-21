@@ -21,7 +21,7 @@ Source code needs **preprocessing** to inject id values inline and emit a schema
 int main() {
   bilog::init(bilog::Level::kTrace, bilog::BinaryEncoder(), bilog::FileSink("app.bin"));
 
-  bilog::log({}) // {} becomes {0, 0, 1} after preprocessing
+  bilog::log<>() // <> becomes <0, 0, 1> after preprocessing
       .info("Server started,")
       .i("port:", 8080U)
       .write();
@@ -51,7 +51,7 @@ postproc -s bilog.json -i app.bin -o app.log
 int main() {
   bilog::init(bilog::Level::kInfo, bilog::TextEncoder(), bilog::StdoutSink());
 
-  bilog::log({})  // no preprocessing needed
+  bilog::log<>()  // no preprocessing needed
       .info("Server started,")
       .i("port:", 8080U)
       .write();
@@ -62,7 +62,7 @@ int main() {
 ## Logging API
 
 ```cpp
-bilog::log({<event_id>, <tag_id>, <tag_id>, ...})
+bilog::log<event_id, tag_id, tag_id, ...>()
     .info("message")         // level + message (trace/debug/info/warn/error/fatal)
     .i("field:", 42)         // integer (signed or unsigned)
     .f("field:", 3.14)       // float or double
@@ -72,7 +72,7 @@ bilog::log({<event_id>, <tag_id>, <tag_id>, ...})
     .write();                // finish record
 ```
 
-The preprocessor owns the IDs in `log({...})` and keeps them in sync with your code - add, remove, or reorder fields freely. **DO NOT** edit that list manually - it's better to keep it empty and let the preprocessor assign them.
+The preprocessor owns the IDs in `log<...>()` and keeps them in sync with your code - add, remove, or reorder fields freely. **DO NOT** edit that list manually - it's better to keep it empty and let the preprocessor assign them.
 
 More info in [Architecture Overview](readme/architecture.md)
 
@@ -91,18 +91,9 @@ spdlog_write_file        391 ns          386 ns      1822556
 
 ## Build
 
-```bash
-conan install . --build=missing -s build_type=Debug
-cmake --preset Debug
-cmake --build --preset Debug
-```
-
-## Testing
+Requires [xmake](https://xmake.io), which fetches the dependencies on the first build.
 
 ```bash
-# Unit tests (C++)
-./build/Debug/tests/bilog_test
-
-# Integration tests (Python, requires clang to built binaries)
-python3 -m unittest discover -s tests/integration -t . -p '*_test.py' -v
+xmake preset dev      # debug, AddressSanitizer, coverage (also: release, fuzz)
+xmake build
 ```

@@ -1,0 +1,10 @@
+target("bilog")
+  set_kind("static")
+  add_files("src/**.cpp|**_test.cpp")
+  add_includedirs("include", { public = true })
+  add_includedirs("src")
+
+target("bilog_test")
+  add_files("src/**/*_test.cpp")
+  add_includedirs("src", "../test")
+  add_deps("bilog")

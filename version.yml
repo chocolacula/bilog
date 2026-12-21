@@ -3,5 +3,5 @@ version: 0.1.1
 template: "$major.$minor.$patch"
 
 source:
-  - file: ./CMakeLists.txt
-    template: project(bilog VERSION $version)
+  - file: ./xmake.lua
+    template: set_version("$version")

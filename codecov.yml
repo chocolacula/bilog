@@ -1,5 +1,5 @@
 ignore:
   - "**/*_test.cpp"
-  - "tests/"
-  - "benches/"
+  - "test/"
+  - "bench/"
   - "examples/"
