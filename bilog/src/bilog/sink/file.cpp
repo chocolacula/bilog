@@ -20,8 +20,7 @@ void FileSink::flush(Buffer<FileSink>& lb) {
   }
   {
     std::lock_guard<std::mutex> lock(file_mutex_);
-    file_.write(reinterpret_cast<const char*>(lb.data()),
-                static_cast<std::streamsize>(lb.size()));
+    file_.write(reinterpret_cast<const char*>(lb.data()), static_cast<std::streamsize>(lb.size()));
   }
   lb.clear();
 }

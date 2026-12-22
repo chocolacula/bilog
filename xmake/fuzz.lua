@@ -65,6 +65,9 @@ task("fuzz")
                 end
             end
             assert(#targets > 0, "no fuzz targets, configure with `xmake preset fuzz`")
+
+            -- Fuzz runs are long and target order varies between runs, so sort
+            -- to run the targets in the same order every time.
             table.sort(targets, function (a, b) return a:name() < b:name() end)
             return targets
         end

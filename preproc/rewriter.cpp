@@ -24,8 +24,7 @@ std::string method_field_type(const std::string& m) {
 }
 
 bool is_level_method(const std::string& m) {
-  return m == "trace" || m == "debug" || m == "info" || m == "warn" || m == "error" ||
-         m == "fatal";
+  return m == "trace" || m == "debug" || m == "info" || m == "warn" || m == "error" || m == "fatal";
 }
 
 }  // namespace

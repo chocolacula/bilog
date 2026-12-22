@@ -4,7 +4,8 @@
 
 namespace bilog {
 
-StdoutSink::StdoutSink() : color_(::isatty(STDOUT_FILENO) != 0) {}
+StdoutSink::StdoutSink() : color_(::isatty(STDOUT_FILENO) != 0) {
+}
 
 void StdoutSink::flush(Buffer<StdoutSink>& lb) {
   if (lb.size() == 0) {

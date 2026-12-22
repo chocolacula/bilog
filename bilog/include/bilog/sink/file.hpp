@@ -27,9 +27,11 @@ class FileSink {
   FileSink() = default;
   ~FileSink() = default;
 
-  explicit FileSink(const std::filesystem::path& path)
-      : file_(path, std::ios::binary | std::ios::trunc) {}
-  explicit FileSink(std::ofstream&& stream) : file_(std::move(stream)) {}
+  explicit FileSink(const std::filesystem::path& path) :
+      file_(path, std::ios::binary | std::ios::trunc) {
+  }
+  explicit FileSink(std::ofstream&& stream) : file_(std::move(stream)) {
+  }
 
   FileSink(FileSink&& other) noexcept = delete;
   FileSink& operator=(FileSink&& other) noexcept {
@@ -60,7 +62,8 @@ class FileSink {
 
   void flush(Buffer<FileSink>& lb);
 
-  void commit(Buffer<FileSink>& /*lb*/) {}
+  void commit(Buffer<FileSink>& /*lb*/) {
+  }
 
  private:
   void write_file(Buffer<FileSink>& lb, const std::byte* data, std::size_t size);

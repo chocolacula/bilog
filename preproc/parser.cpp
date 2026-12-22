@@ -6,8 +6,7 @@ namespace preproc {
 
 namespace {
 
-std::vector<std::uint64_t> parse_id_list(std::string_view src, std::size_t start,
-                                          std::size_t end) {
+std::vector<std::uint64_t> parse_id_list(std::string_view src, std::size_t start, std::size_t end) {
   std::vector<std::uint64_t> ids;
   std::size_t cur = start;
   while (cur < end) {
@@ -183,9 +182,8 @@ FileAnalysis analyze_file(const std::filesystem::path& path) {
     auto parsed = parse_log_call(analysis.content, pos);
     if (parsed) {
       if (!parsed->has_write) {
-        analysis.errors.push_back(
-            path.string() + ":" + std::to_string(parsed->line) +
-            ": bilog::log() chain missing .write()");
+        analysis.errors.push_back(path.string() + ":" + std::to_string(parsed->line) +
+                                  ": bilog::log() chain missing .write()");
       }
       analysis.calls.push_back(std::move(*parsed));
     }

@@ -216,8 +216,7 @@ TEST(BinaryFormatter, MultipleRecords) {
   ASSERT_TRUE(fmt.format(out_buf, out, tags, events));
   EXPECT_FALSE(fmt.format(out_buf, out, tags, events));
 
-  EXPECT_EQ(bilog::test::drain_str(out_buf, out),
-            "[ERROR] shutdown code: 7\n[TRACE] heartbeat\n");
+  EXPECT_EQ(bilog::test::drain_str(out_buf, out), "[ERROR] shutdown code: 7\n[TRACE] heartbeat\n");
 }
 
 TEST(BinaryFormatter, NoSchema) {

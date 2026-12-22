@@ -25,8 +25,10 @@ class RingBuffSink {
  public:
   static constexpr std::size_t kBuffCap = 512;
 
-  RingBuffSink() : ring_(kDefaultCap) {}
-  explicit RingBuffSink(std::size_t size) : ring_(size) {}
+  RingBuffSink() : ring_(kDefaultCap) {
+  }
+  explicit RingBuffSink(std::size_t size) : ring_(size) {
+  }
 
   RingBuffSink(RingBuffSink&& other) noexcept = delete;
   RingBuffSink& operator=(RingBuffSink&& other) noexcept {

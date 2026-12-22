@@ -7,7 +7,8 @@ namespace bilog {
 
 class Tag {
  public:
-  Tag(std::uint64_t id, const char* str) : id_(id), str_(str) {}
+  Tag(std::uint64_t id, const char* str) : id_(id), str_(str) {
+  }
   Tag(Tag&& tag) noexcept = default;
 
   [[nodiscard]] std::uint64_t id() const {

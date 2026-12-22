@@ -9,7 +9,8 @@ namespace bilog {
 
 class Level {
   std::byte val_;
-  constexpr explicit Level(std::byte val) noexcept : val_(val) {}
+  constexpr explicit Level(std::byte val) noexcept : val_(val) {
+  }
 
   static constexpr std::string_view levels[] = {"TRACE",  //
                                                 "DEBUG",

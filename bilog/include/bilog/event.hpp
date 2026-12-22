@@ -30,13 +30,14 @@ class Event {
         EncoderT& encoder,
         Buffer<SinkT>& buff,
         SinkT& sink,
-        std::span<const std::uint64_t> ids)
-      : min_level_(min_level),
-        encoder_(&encoder),
-        buff_(&buff),
-        sink_(&sink),
-        id_(ids.data()),
-        id_end_(ids.data() + ids.size()) {}
+        std::span<const std::uint64_t> ids) :
+      min_level_(min_level),
+      encoder_(&encoder),
+      buff_(&buff),
+      sink_(&sink),
+      id_(ids.data()),
+      id_end_(ids.data() + ids.size()) {
+  }
 
   EventWriter<EncoderT, SinkT> trace(const char* str) {
     if (min_level_ > Level::kTrace) {
@@ -103,7 +104,8 @@ class EventWriter {
  public:
   /// @arg event The event to write into. nullptr means its level is filtered
   /// out, and every method does nothing.
-  explicit EventWriter(Event<EncoderT, SinkT>* event) : event_(event) {}
+  explicit EventWriter(Event<EncoderT, SinkT>* event) : event_(event) {
+  }
 
   template <std::integral T>
   EventWriter i(const char* str, T val) {

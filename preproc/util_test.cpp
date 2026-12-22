@@ -119,13 +119,12 @@ TEST(PreprocUtil, FindMatching) {
 }
 
 TEST(PreprocUtil, ParseString) {
-  auto check = [](const char* name,
-                  std::string_view src,
-                  const std::optional<std::string>& expected) {
-    SCOPED_TRACE(name);
-    std::size_t cur = 0;
-    EXPECT_EQ(preproc::parse_string_literal(src, cur), expected);
-  };
+  auto check =
+      [](const char* name, std::string_view src, const std::optional<std::string>& expected) {
+        SCOPED_TRACE(name);
+        std::size_t cur = 0;
+        EXPECT_EQ(preproc::parse_string_literal(src, cur), expected);
+      };
   check("plain", R"("hello")", "hello");
   check("leading whitespace", R"(   "x")", "x");
   check("empty", R"("")", "");
@@ -139,9 +138,7 @@ TEST(PreprocUtil, ParseString) {
 }
 
 TEST(PreprocUtil, ParseUint) {
-  auto check = [](const char* name,
-                  std::string_view src,
-                  std::optional<std::uint64_t> expected) {
+  auto check = [](const char* name, std::string_view src, std::optional<std::uint64_t> expected) {
     SCOPED_TRACE(name);
     std::size_t cur = 0;
     EXPECT_EQ(preproc::parse_uint_literal(src, cur), expected);
