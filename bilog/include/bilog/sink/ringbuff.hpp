@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstring>
+#include <span>
 #include <vector>
 
 #include "buffer.hpp"
@@ -47,12 +48,16 @@ class RingBuffSink {
 
   ~RingBuffSink() = default;
 
-  void write(Buffer<RingBuffSink>& lb, const std::byte* data, std::size_t size) {
-    lb.append(data, size);
+  void write(Buffer<RingBuffSink>& lb, std::span<const std::byte> data) {
+    lb.append(data.data(), data.size());
   }
 
   void write_byte(Buffer<RingBuffSink>& lb, std::byte b) {
     lb.append(b);
+  }
+
+  void write_char(Buffer<RingBuffSink>& lb, char c) {
+    write_byte(lb, static_cast<std::byte>(c));
   }
 
   void commit(Buffer<RingBuffSink>& lb) {

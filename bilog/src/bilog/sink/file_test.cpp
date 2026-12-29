@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <span>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -28,7 +29,7 @@ std::string read_file(const fs::path& path) {
 }
 
 void write_str(buf_t& buf, bilog::FileSink& sink, std::string_view sv) {
-  sink.write(buf, reinterpret_cast<const std::byte*>(sv.data()), sv.size());
+  sink.write(buf, std::as_bytes(std::span{sv}));
 }
 
 }  // namespace
@@ -39,10 +40,10 @@ TEST(FileSink, Write) {
     bilog::FileSink sink(path);
     buf_t buf(bilog::FileSink::kBuffCap);
 
-    sink.write_byte(buf, static_cast<std::byte>('A'));
-    sink.write_byte(buf, static_cast<std::byte>('B'));
-    sink.write_byte(buf, static_cast<std::byte>('C'));
-    sink.write_byte(buf, static_cast<std::byte>(' '));
+    sink.write_char(buf, 'A');
+    sink.write_char(buf, 'B');
+    sink.write_char(buf, 'C');
+    sink.write_char(buf, ' ');
 
     write_str(buf, sink, "hello world");
     sink.flush(buf);
@@ -57,7 +58,7 @@ TEST(FileSink, ManySmallWrites) {
     bilog::FileSink sink(path);
     buf_t buf(bilog::FileSink::kBuffCap);
     for (int i = 0; i < 5000; ++i) {
-      sink.write_byte(buf, static_cast<std::byte>('.'));
+      sink.write_char(buf, '.');
     }
     sink.flush(buf);
   }
@@ -91,7 +92,7 @@ TEST(FileSink, DefaultNoOp) {
   buf_t buf(bilog::FileSink::kBuffCap);
 
   write_str(buf, sink, "[INFO] ");
-  sink.write_byte(buf, static_cast<std::byte>('1'));
+  sink.write_char(buf, '1');
 
   std::string full(4096, '1');
   write_str(buf, sink, full);
@@ -111,7 +112,7 @@ TEST(FileSink, WriteLarge) {
 
     // has something to emit before the big write.
     write_str(buf, sink, "prefix:");
-    sink.write(buf, reinterpret_cast<const std::byte*>(payload.data()), payload.size());
+    sink.write(buf, std::as_bytes(std::span{payload}));
   }
   auto content = read_file(path);
   ASSERT_EQ(content.size(), std::string("prefix:").size() + big);
@@ -134,8 +135,8 @@ TEST(FileSink, WriteFull) {
 
     std::string padding(cap, 'p');
 
-    sink.write(buf, reinterpret_cast<const std::byte*>(padding.data()), padding.size());
-    sink.write_byte(buf, static_cast<std::byte>('!'));  // must flush+append
+    sink.write(buf, std::as_bytes(std::span{padding}));
+    sink.write_byte(buf, std::byte{'!'});  // must flush+append
   }
   auto content = read_file(path);
   ASSERT_EQ(content.size(), cap + 1);
@@ -175,7 +176,7 @@ TEST(FileSink, MultithreadedWrites) {
         buf_t buf(bilog::FileSink::kBuffCap);
         for (int i = 0; i < kLinesPerThread; ++i) {
           auto line = "T" + std::to_string(t) + ":" + std::to_string(i) + "\n";
-          sink.write(buf, reinterpret_cast<const std::byte*>(line.data()), line.size());
+          sink.write(buf, std::as_bytes(std::span{line}));
         }
         sink.flush(buf);
       });
@@ -215,7 +216,7 @@ TEST(FileSink, NoInterleaving) {
         std::string chunk(64, marker);
         chunk += '\n';
         for (int i = 0; i < kWrites; ++i) {
-          sink.write(buf, reinterpret_cast<const std::byte*>(chunk.data()), chunk.size());
+          sink.write(buf, std::as_bytes(std::span{chunk}));
         }
         sink.flush(buf);
       });

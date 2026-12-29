@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <span>
 
 #include "buffer.hpp"
 
@@ -44,12 +45,12 @@ class FileSink {
   FileSink(const FileSink&) = delete;
   FileSink& operator=(const FileSink&) = delete;
 
-  void write(Buffer<FileSink>& lb, const std::byte* data, std::size_t size) {
-    if (lb.size() + size <= kBuffCap) [[likely]] {
-      lb.append_unsafe(data, size);
+  void write(Buffer<FileSink>& lb, std::span<const std::byte> data) {
+    if (lb.size() + data.size() <= kBuffCap) [[likely]] {
+      lb.append_unsafe(data.data(), data.size());
       return;
     }
-    write_file(lb, data, size);
+    write_file(lb, data);
   }
 
   void write_byte(Buffer<FileSink>& lb, std::byte b) {
@@ -57,7 +58,11 @@ class FileSink {
       lb.append_unsafe(b);
       return;
     }
-    write_file(lb, &b, 1);
+    write_file(lb, {&b, 1});
+  }
+
+  void write_char(Buffer<FileSink>& lb, char c) {
+    write_byte(lb, static_cast<std::byte>(c));
   }
 
   void flush(Buffer<FileSink>& lb);
@@ -66,6 +71,6 @@ class FileSink {
   }
 
  private:
-  void write_file(Buffer<FileSink>& lb, const std::byte* data, std::size_t size);
+  void write_file(Buffer<FileSink>& lb, std::span<const std::byte> data);
 };
 }  // namespace bilog

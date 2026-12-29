@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <span>
 #include <string>
 #include <thread>
 #include <vector>
@@ -18,7 +19,7 @@ TEST(RingBuffSink, WriteAndRead) {
   bilog::RingBuffSink sink(128);
   buf_t buf(bilog::RingBuffSink::kBuffCap);
   std::string_view msg = "hello";
-  sink.write(buf, reinterpret_cast<const std::byte*>(msg.data()), msg.size());
+  sink.write(buf, std::as_bytes(std::span{msg}));
   sink.flush(buf);
 
   EXPECT_EQ(sink.available(), 5U);
@@ -29,8 +30,8 @@ TEST(RingBuffSink, WriteAndRead) {
 TEST(RingBuffSink, WriteByte) {
   bilog::RingBuffSink sink(128);
   buf_t buf(bilog::RingBuffSink::kBuffCap);
-  sink.write_byte(buf, static_cast<std::byte>('A'));
-  sink.write_byte(buf, static_cast<std::byte>('B'));
+  sink.write_byte(buf, std::byte{'A'});
+  sink.write_char(buf, 'B');
   sink.flush(buf);
 
   EXPECT_EQ(bilog::test::drain_str(buf, sink), "AB");
@@ -40,7 +41,7 @@ TEST(RingBuffSink, Clear) {
   bilog::RingBuffSink sink(128);
   buf_t buf(bilog::RingBuffSink::kBuffCap);
   std::string_view msg = "data";
-  sink.write(buf, reinterpret_cast<const std::byte*>(msg.data()), msg.size());
+  sink.write(buf, std::as_bytes(std::span{msg}));
   sink.flush(buf);
 
   sink.clear();
@@ -52,7 +53,7 @@ TEST(RingBuffSink, Overflow) {
   bilog::RingBuffSink sink(8);
   buf_t buf(bilog::RingBuffSink::kBuffCap);
   std::string_view msg = "ABCDEFGHIJKL";  // 12 chars, buffer is 8
-  sink.write(buf, reinterpret_cast<const std::byte*>(msg.data()), msg.size());
+  sink.write(buf, std::as_bytes(std::span{msg}));
   sink.flush(buf);
 
   EXPECT_EQ(sink.available(), 8U);
@@ -63,7 +64,7 @@ TEST(RingBuffSink, ReadPartial) {
   bilog::RingBuffSink sink(128);
   buf_t buf(bilog::RingBuffSink::kBuffCap);
   std::string_view msg = "hello world";
-  sink.write(buf, reinterpret_cast<const std::byte*>(msg.data()), msg.size());
+  sink.write(buf, std::as_bytes(std::span{msg}));
   sink.flush(buf);
 
   std::byte out[5];
@@ -79,12 +80,12 @@ TEST(RingBuffSink, WrapAround) {
   buf_t buf(bilog::RingBuffSink::kBuffCap);
 
   std::string_view first = "AAAAAAAAAAAA";  // 12 bytes
-  sink.write(buf, reinterpret_cast<const std::byte*>(first.data()), first.size());
+  sink.write(buf, std::as_bytes(std::span{first}));
   sink.flush(buf);
   sink.clear();
 
   std::string_view second = "BBBBBBBB";
-  sink.write(buf, reinterpret_cast<const std::byte*>(second.data()), second.size());
+  sink.write(buf, std::as_bytes(std::span{second}));
   sink.flush(buf);
 
   EXPECT_EQ(bilog::test::drain_str(buf, sink), "BBBBBBBB");
@@ -105,7 +106,7 @@ TEST(RingBuffSink, MultithreadedWrites) {
       buf_t buf(bilog::RingBuffSink::kBuffCap);
       for (int i = 0; i < kLinesPerThread; ++i) {
         auto line = "T" + std::to_string(t) + ":" + std::to_string(i) + "\n";
-        sink.write(buf, reinterpret_cast<const std::byte*>(line.data()), line.size());
+        sink.write(buf, std::as_bytes(std::span{line}));
         sink.commit(buf);
       }
     });
@@ -143,7 +144,7 @@ TEST(RingBuffSink, NoInterleaving) {
       std::string chunk(64, marker);
       chunk += '\n';
       for (int i = 0; i < kWrites; ++i) {
-        sink.write(buf, reinterpret_cast<const std::byte*>(chunk.data()), chunk.size());
+        sink.write(buf, std::as_bytes(std::span{chunk}));
         sink.commit(buf);
       }
     });
@@ -189,7 +190,7 @@ TEST(RingBuffSink, ThreadFlushOnExit) {
     threads.emplace_back([&sink, t] {
       buf_t buf(bilog::RingBuffSink::kBuffCap);
       auto msg = "thread" + std::to_string(t);
-      sink.write(buf, reinterpret_cast<const std::byte*>(msg.data()), msg.size());
+      sink.write(buf, std::as_bytes(std::span{msg}));
       sink.flush(buf);
     });
   }

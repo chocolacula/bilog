@@ -2,16 +2,17 @@
 
 namespace bilog {
 
-void FileSink::write_file(Buffer<FileSink>& lb, const std::byte* data, std::size_t size) {
-  if (size > kBuffCap) {
+void FileSink::write_file(Buffer<FileSink>& lb, std::span<const std::byte> data) {
+  if (data.size() > kBuffCap) {
     flush(lb);
 
     std::lock_guard<std::mutex> lock(file_mutex_);
-    file_.write(reinterpret_cast<const char*>(data), static_cast<std::streamsize>(size));
+    file_.write(reinterpret_cast<const char*>(data.data()),
+                static_cast<std::streamsize>(data.size()));
     return;
   }
   flush(lb);
-  lb.append(data, size);
+  lb.append(data.data(), data.size());
 }
 
 void FileSink::flush(Buffer<FileSink>& lb) {

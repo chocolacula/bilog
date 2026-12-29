@@ -5,6 +5,7 @@
 #include <unistd.h>
 
 #include <cstdio>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -109,9 +110,9 @@ TEST(StdoutSink, Writes) {
     PipeCapture capture;
     capture.start();
 
-    sink.write_byte(buf, static_cast<std::byte>('A'));
-    sink.write_byte(buf, static_cast<std::byte>('B'));
-    sink.write_byte(buf, static_cast<std::byte>('\n'));
+    sink.write_char(buf, 'A');
+    sink.write_char(buf, 'B');
+    sink.write_char(buf, '\n');
     sink.commit(buf);
 
     auto output = capture.drain();
@@ -122,7 +123,7 @@ TEST(StdoutSink, Writes) {
     capture.start();
 
     std::string_view msg = "hello world\n";
-    sink.write(buf, reinterpret_cast<const std::byte*>(msg.data()), msg.size());
+    sink.write(buf, std::as_bytes(std::span{msg}));
     sink.commit(buf);
 
     auto output = capture.drain();
@@ -133,9 +134,9 @@ TEST(StdoutSink, Writes) {
     capture.start();
 
     std::string_view part1 = "[INFO] hel";
-    sink.write(buf, reinterpret_cast<const std::byte*>(part1.data()), part1.size());
+    sink.write(buf, std::as_bytes(std::span{part1}));
     std::string_view part2 = "lo world\n";
-    sink.write(buf, reinterpret_cast<const std::byte*>(part2.data()), part2.size());
+    sink.write(buf, std::as_bytes(std::span{part2}));
     sink.commit(buf);
 
     auto output = capture.drain();
@@ -183,7 +184,7 @@ TEST(StdoutSink, Color) {
     buf_t buf(bilog::StdoutSink::kBuffCap);
 
     std::string line = std::string(c.tag) + " message\n";
-    sink.write(buf, reinterpret_cast<const std::byte*>(line.data()), line.size());
+    sink.write(buf, std::as_bytes(std::span{line}));
     sink.commit(buf);
 
     auto output = capture.drain();
@@ -205,7 +206,7 @@ TEST(StdoutSink, ColorUnknownPrefix) {
 
   // No level tag at the start → color branch exits the loop without matching
   std::string_view msg = "plain line\n";
-  sink.write(buf, reinterpret_cast<const std::byte*>(msg.data()), msg.size());
+  sink.write(buf, std::as_bytes(std::span{msg}));
   sink.commit(buf);
 
   auto output = capture.drain();

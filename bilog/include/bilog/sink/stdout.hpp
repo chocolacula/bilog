@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdio>
+#include <span>
 #include <string_view>
 
 #include "buffer.hpp"
@@ -48,12 +49,16 @@ class StdoutSink {
   StdoutSink(const StdoutSink&) = delete;
   StdoutSink& operator=(const StdoutSink&) = delete;
 
-  void write(Buffer<StdoutSink>& lb, const std::byte* data, std::size_t size) {
-    lb.append(data, size);
+  void write(Buffer<StdoutSink>& lb, std::span<const std::byte> data) {
+    lb.append(data.data(), data.size());
   }
 
   void write_byte(Buffer<StdoutSink>& lb, std::byte b) {
     lb.append(b);
+  }
+
+  void write_char(Buffer<StdoutSink>& lb, char c) {
+    write_byte(lb, static_cast<std::byte>(c));
   }
 
   void commit(Buffer<StdoutSink>& lb) {

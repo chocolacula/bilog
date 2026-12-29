@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <span>
 #include <string_view>
 
 #include "bilog/level.hpp"
@@ -39,9 +40,9 @@ class TextEncoder {
     if (pair_index_ == 1) {
       write_tag(lb, sink, tag);
     } else {
-      write_byte(lb, sink, ' ');
+      sink.write_char(lb, ' ');
       write_tag(lb, sink, tag);
-      write_byte(lb, sink, ' ');
+      sink.write_char(lb, ' ');
       write_value(lb, sink, val);
     }
     ++pair_index_;
@@ -51,16 +52,16 @@ class TextEncoder {
   template <typename SinkT, typename ValT>
     requires(std::convertible_to<ValT, std::string_view>)
   void encode_pair(Buffer<SinkT>& lb, SinkT& sink, const Tag& tag, const ValT& val) {
-    write_byte(lb, sink, ' ');
+    sink.write_char(lb, ' ');
     write_tag(lb, sink, tag);
-    write_byte(lb, sink, ' ');
+    sink.write_char(lb, ' ');
     write_str(lb, sink, std::string_view(val));
     ++pair_index_;
   }
 
   template <typename SinkT>
   void commit(Buffer<SinkT>& lb, SinkT& sink) {
-    sink.write_byte(lb, static_cast<std::byte>('\n'));
+    sink.write_char(lb, '\n');
     sink.commit(lb);
     pair_index_ = 0;
   }
@@ -69,12 +70,12 @@ class TextEncoder {
   template <typename SinkT>
   void write_level(Buffer<SinkT>& lb, SinkT& sink, std::byte lvl_byte) {
     auto lvl = Level::from_byte(lvl_byte);
-    write_byte(lb, sink, '[');
+    sink.write_char(lb, '[');
     if (lvl) {
       write_str(lb, sink, lvl->to_str());
     }
-    write_byte(lb, sink, ']');
-    write_byte(lb, sink, ' ');
+    sink.write_char(lb, ']');
+    sink.write_char(lb, ' ');
   }
 
   template <typename SinkT>
@@ -113,12 +114,7 @@ class TextEncoder {
 
   template <typename SinkT>
   static void write_str(Buffer<SinkT>& lb, SinkT& sink, std::string_view s) {
-    sink.write(lb, reinterpret_cast<const std::byte*>(s.data()), s.size());
-  }
-
-  template <typename SinkT>
-  static void write_byte(Buffer<SinkT>& lb, SinkT& sink, char c) {
-    sink.write_byte(lb, static_cast<std::byte>(c));
+    sink.write(lb, std::as_bytes(std::span{s}));
   }
 };
 

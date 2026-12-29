@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <initializer_list>
 #include <random>
 #include <string>
 #include <vector>
@@ -27,6 +28,16 @@ inline std::filesystem::path temp_path(const char* name) {
 inline void write_file(const std::filesystem::path& path, std::string_view content) {
   std::ofstream out(path);
   out << content;
+}
+
+/// Build an expected byte sequence from integer values.
+inline std::vector<std::byte> bytes(std::initializer_list<int> values) {
+  std::vector<std::byte> out;
+  out.reserve(values.size());
+  for (int value : values) {
+    out.push_back(static_cast<std::byte>(value));
+  }
+  return out;
 }
 
 /// Flush staging buffer and drain ring buffer into a contiguous byte vector.

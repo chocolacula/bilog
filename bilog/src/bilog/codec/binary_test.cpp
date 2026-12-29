@@ -2,10 +2,12 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
+#include <iterator>
 #include <limits>
+#include <span>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -37,14 +39,9 @@ TEST(BinaryEncoder, Uint) {
     encoder.encode_pair(buf, sink, bilog::Tag(1, "msg"), val);
     auto d = bilog::test::drain(buf, sink);
 
-    ASSERT_EQ(d.size(), 2U + payload.size());
-    EXPECT_EQ(d[0], static_cast<std::byte>(lo));
-    EXPECT_EQ(d[1], static_cast<std::byte>(1));
-    std::size_t i = 0;
-    for (auto b : payload) {
-      EXPECT_EQ(d[2 + i], static_cast<std::byte>(b));
-      ++i;
-    }
+    auto expected = bilog::test::bytes({lo, 1});
+    std::ranges::copy(bilog::test::bytes(payload), std::back_inserter(expected));
+    EXPECT_EQ(d, expected);
   };
   check("u8 zero", std::uint8_t{0}, 0x00, {0});
   check("u8 mid", std::uint8_t{42}, 0x00, {42});
@@ -73,14 +70,9 @@ TEST(BinaryEncoder, Int) {
     encoder.encode_pair(buf, sink, bilog::Tag(1, "msg"), val);
     auto d = bilog::test::drain(buf, sink);
 
-    ASSERT_EQ(d.size(), 2U + payload.size());
-    EXPECT_EQ(d[0], static_cast<std::byte>(lo));
-    EXPECT_EQ(d[1], static_cast<std::byte>(1));
-    std::size_t i = 0;
-    for (auto b : payload) {
-      EXPECT_EQ(d[2 + i], static_cast<std::byte>(b));
-      ++i;
-    }
+    auto expected = bilog::test::bytes({lo, 1});
+    std::ranges::copy(bilog::test::bytes(payload), std::back_inserter(expected));
+    EXPECT_EQ(d, expected);
   };
   check("i32 one", std::int32_t{1}, 0x00, {1});
   check("i32 positive mid", std::int32_t{42}, 0x00, {42});
@@ -108,13 +100,9 @@ TEST(BinaryEncoder, Float) {
     encoder.encode_pair(buf, sink, bilog::Tag(1, "msg"), val);
     auto d = bilog::test::drain(buf, sink);
 
-    ASSERT_EQ(d.size(), 2U + sizeof(val));
-    EXPECT_EQ(d[0], static_cast<std::byte>(lo));
-    EXPECT_EQ(d[1], static_cast<std::byte>(1));
-
-    decltype(val) decoded = 0;
-    std::memcpy(&decoded, d.data() + 2, sizeof(val));
-    EXPECT_EQ(decoded, val);
+    auto expected = bilog::test::bytes({lo, 1});
+    std::ranges::copy(std::as_bytes(std::span{&val, 1}), std::back_inserter(expected));
+    EXPECT_EQ(d, expected);
   };
   check("float", 73.5F, 0x03);
   check("double", 12345.6789, 0x07);
@@ -127,11 +115,7 @@ TEST(BinaryEncoder, String) {
   encoder.encode_pair(buf, sink, bilog::Tag(1, "msg"), std::string("hello"));
 
   auto d = bilog::test::drain(buf, sink);
-  ASSERT_EQ(d.size(), 8U);
-  EXPECT_EQ(d[0], static_cast<std::byte>(0x00));
-  EXPECT_EQ(d[1], static_cast<std::byte>(1));
-  EXPECT_EQ(d[2], static_cast<std::byte>(5));
-  EXPECT_EQ(std::memcmp(d.data() + 3, "hello", 5), 0);
+  EXPECT_EQ(d, bilog::test::bytes({0x00, 1, 5, 'h', 'e', 'l', 'l', 'o'}));
 }
 
 TEST(BinaryEncoder, Tag) {
@@ -141,10 +125,7 @@ TEST(BinaryEncoder, Tag) {
   encoder.encode_pair(buf, sink, bilog::Tag(1, "msg"), bilog::Tag(2, "b"));
 
   auto d = bilog::test::drain(buf, sink);
-  ASSERT_EQ(d.size(), 3U);
-  EXPECT_EQ(d[0], static_cast<std::byte>(0x00));
-  EXPECT_EQ(d[1], static_cast<std::byte>(1));
-  EXPECT_EQ(d[2], static_cast<std::byte>(2));
+  EXPECT_EQ(d, bilog::test::bytes({0x00, 1, 2}));
 }
 
 TEST(BinaryFormatter, Types) {
@@ -255,10 +236,7 @@ TEST(BinaryEncoder, LongString) {
   //              lo nibble = code(neg_b=0, width_b=2) = 0x1.
   // Total: 1 (header) + 1 (tag id) + 2 (len16 = 300 = 0x012C little-endian) + 300 = 304.
   ASSERT_EQ(d.size(), 304U);
-  EXPECT_EQ(d[0], static_cast<std::byte>(0x01));
-  EXPECT_EQ(d[1], static_cast<std::byte>(1));
-  EXPECT_EQ(d[2], static_cast<std::byte>(0x2C));
-  EXPECT_EQ(d[3], static_cast<std::byte>(0x01));
+  EXPECT_EQ(std::vector(d.begin(), d.begin() + 4), bilog::test::bytes({0x01, 1, 0x2C, 0x01}));
 }
 
 TEST(BinaryFormatter, ZeroInt) {

@@ -10,6 +10,7 @@
 #include <istream>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -54,8 +55,8 @@ class BinaryEncoder {
     auto [ub, width_b, neg_b] = prepare(b);
 
     sink.write_byte(lb, make_header(neg_a, width_a, neg_b, width_b));
-    sink.write(lb, reinterpret_cast<const std::byte*>(&ua), width_a);
-    sink.write(lb, reinterpret_cast<const std::byte*>(&ub), width_b);
+    sink.write(lb, std::as_bytes(std::span{&ua, 1}).first(width_a));
+    sink.write(lb, std::as_bytes(std::span{&ub, 1}).first(width_b));
   }
 
   /// Encode a dynamic string, if it's to long and length > uint16_t::max it will be truncated.
@@ -71,11 +72,11 @@ class BinaryEncoder {
     std::uint8_t wb = (len <= 0xFF) ? 1 : 2;
 
     sink.write_byte(lb, make_header(na, wa, 0, wb));
-    sink.write(lb, reinterpret_cast<const std::byte*>(&ua), wa);
+    sink.write(lb, std::as_bytes(std::span{&ua, 1}).first(wa));
 
     auto len16 = static_cast<std::uint16_t>(len);
-    sink.write(lb, reinterpret_cast<const std::byte*>(&len16), wb);
-    sink.write(lb, reinterpret_cast<const std::byte*>(sv.data()), len);
+    sink.write(lb, std::as_bytes(std::span{&len16, 1}).first(wb));
+    sink.write(lb, std::as_bytes(std::span{sv}).first(len));
   }
 
   template <typename SinkT>
@@ -204,13 +205,13 @@ class BinaryFormatter {
     auto msg_tag_id = msg->first.u64;
 
     // Write: [LEVEL]
-    sink.write_byte(lb, static_cast<std::byte>('['));
+    sink.write_char(lb, '[');
     auto lvl = Level::from_byte(level_byte);
     if (lvl) {
       write_str(lb, sink, lvl->to_str());
     }
-    sink.write_byte(lb, static_cast<std::byte>(']'));
-    sink.write_byte(lb, static_cast<std::byte>(' '));
+    sink.write_char(lb, ']');
+    sink.write_char(lb, ' ');
 
     // Message tag name
     write_tag(lb, sink, msg_tag_id, tag_names);
@@ -226,9 +227,9 @@ class BinaryFormatter {
           return false;
         }
         const auto& [name_tag, value] = *field;
-        sink.write_byte(lb, static_cast<std::byte>(' '));
+        sink.write_char(lb, ' ');
         write_tag(lb, sink, name_tag.u64, tag_names);
-        sink.write_byte(lb, static_cast<std::byte>(' '));
+        sink.write_char(lb, ' ');
 
         if (ft == FieldType::String) {
           // value.u64 holds the string length; stream that many bytes through
@@ -242,7 +243,7 @@ class BinaryFormatter {
       }
     }
 
-    sink.write_byte(lb, static_cast<std::byte>('\n'));
+    sink.write_char(lb, '\n');
     return true;
   }
 
@@ -290,7 +291,7 @@ class BinaryFormatter {
       if (!in_->read(scratch, static_cast<std::streamsize>(n))) {
         return false;
       }
-      sink.write(lb, reinterpret_cast<const std::byte*>(scratch), n);
+      sink.write(lb, std::as_bytes(std::span{scratch, n}));
       len -= n;
     }
     return true;
@@ -356,7 +357,7 @@ class BinaryFormatter {
 
   template <typename SinkT>
   static void write_str(Buffer<SinkT>& lb, SinkT& sink, std::string_view s) {
-    sink.write(lb, reinterpret_cast<const std::byte*>(s.data()), s.size());
+    sink.write(lb, std::as_bytes(std::span{s}));
   }
 
   template <typename SinkT>
@@ -372,13 +373,13 @@ class BinaryFormatter {
         val /= 10;
       }
     }
-    sink.write(lb, reinterpret_cast<const std::byte*>(p), static_cast<std::size_t>(end - p));
+    sink.write(lb, std::as_bytes(std::span{p, end}));
   }
 
   template <typename SinkT>
   static void write_int(Buffer<SinkT>& lb, SinkT& sink, std::int64_t val) {
     if (val < 0) {
-      sink.write_byte(lb, static_cast<std::byte>('-'));
+      sink.write_char(lb, '-');
       // Careful with INT64_MIN — negate via unsigned.
       auto abs_val = static_cast<std::uint64_t>(-(val + 1)) + 1U;
       write_uint(lb, sink, abs_val);
@@ -392,7 +393,7 @@ class BinaryFormatter {
     char buf[32];
     auto len = std::snprintf(buf, sizeof(buf), "%g", val);
     if (len > 0) {
-      sink.write(lb, reinterpret_cast<const std::byte*>(buf), static_cast<std::size_t>(len));
+      sink.write(lb, std::as_bytes(std::span{buf, static_cast<std::size_t>(len)}));
     }
   }
 };
